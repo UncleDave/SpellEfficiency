@@ -57,7 +57,12 @@ local function classify(amount, tail, fullText, head)
   if iv then
     local dur = tail:match("for (%d+%.?%d*) sec") or tail:match("over (%d+%.?%d*) sec") or headDuration(head)
       or findDuration(fullText)
-    if dur then return amount * num(dur) / num(iv), true, num(dur) end
+    if dur then
+      local total = amount * num(dur) / num(iv)
+      -- Penance: "instantly and every 1 sec for 2 sec" includes a tick at time zero.
+      if tail:find("instantly%s+and%s+every ") then total = total + amount end
+      return total, true, num(dur)
+    end
     return amount, true, nil, true
   end
   -- "40 damage over 12 sec" already is the total.
