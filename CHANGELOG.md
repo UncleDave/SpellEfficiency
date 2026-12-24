@@ -1,8 +1,8 @@
 # Changelog
 
 ## Unreleased
-- Fix: Holy Shock now uses its healing range for average healing, healing per mana, and comparisons with the previous rank.
-- Fix: Penance now shows the initial heal as direct healing and the two later ticks as healing over time.
+- Fix: Holy Shock and Penance used their damage values to calculate healing. Both now use their healing amounts for averages, efficiency, and rank comparisons.
+- Fix: Penance now counts all three heals, including the one at the start of the channel. The tooltip shows the initial heal separately from the two later ticks (e.g. "252 direct + 504 over 2 s").
 
 ## 1.3.2
 - Fix: totems were read as heals because of "5 health" in their text (Magma Totem showed "Avg healing"). Now Magma Totem shows its damage and Healing Stream Totem its healing over the full duration.
