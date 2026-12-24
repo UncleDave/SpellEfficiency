@@ -35,9 +35,6 @@ local function findDuration(fullText)
   return d and num(d) * 60
 end
 
--- Classifies one "N damage" hit by the words that follow it, up to the next amount in the sentence.
--- Returns total, isPeriodic, duration (seconds or nil), perTickOnly; nil total = ignore (self damage).
--- Periodic totals are always the whole damage over the full duration.
 -- "for 20 sec" / "for 1 min" in the words before the amount (totems: "... for 20 sec that causes 35 damage").
 local function headDuration(head)
   if not head then return nil end
@@ -47,6 +44,8 @@ local function headDuration(head)
   return d and num(d) * 60
 end
 
+-- One amount can describe both an initial hit and later ticks.
+-- Returns direct, periodic, duration (seconds or nil), perTickOnly; nil means ignore self damage.
 local function classify(amount, tail, fullText, head)
   if tail:match("^%s*to %a*self") or tail:match("^%s*to you") or tail:match("^%s*to the caster") then
     return nil
@@ -58,30 +57,27 @@ local function classify(amount, tail, fullText, head)
     local dur = tail:match("for (%d+%.?%d*) sec") or tail:match("over (%d+%.?%d*) sec") or headDuration(head)
       or findDuration(fullText)
     if dur then
-      local total = amount * num(dur) / num(iv)
-      -- Penance: "instantly and every 1 sec for 2 sec" includes a tick at time zero.
-      if tail:find("instantly%s+and%s+every ") then total = total + amount end
-      return total, true, num(dur)
+      -- Penance heals once up front, then once per interval for the duration.
+      local direct = tail:find("instantly%s+and%s+every ") and amount or 0
+      return direct, amount * num(dur) / num(iv), num(dur)
     end
-    return amount, true, nil, true
+    return 0, amount, nil, true
   end
   -- "40 damage over 12 sec" already is the total.
   local d = tail:match("over (%d+%.?%d*) sec")
-  if d then return amount, true, num(d) end
-  return amount, false, nil
+  if d then return 0, amount, num(d) end
+  return amount, 0
 end
 
 local function newBucket() return { direct = 0, periodic = 0, duration = nil, found = false } end
 
-local function add(bucket, total, periodic, dur, perTickOnly)
+local function add(bucket, direct, periodic, dur, perTickOnly)
+  if direct == nil then return end
   bucket.found = true
-  if periodic then
-    bucket.periodic = bucket.periodic + total
-    if dur and (not bucket.duration or dur > bucket.duration) then bucket.duration = dur end
-    if perTickOnly then bucket.perTickOnly = true end
-  else
-    bucket.direct = bucket.direct + total
-  end
+  bucket.direct = bucket.direct + direct
+  bucket.periodic = bucket.periodic + periodic
+  if dur and (not bucket.duration or dur > bucket.duration) then bucket.duration = dur end
+  if perTickOnly then bucket.perTickOnly = true end
 end
 
 local DAMAGE_AMOUNT = "(%d+%.?%d*) damage"
@@ -122,8 +118,7 @@ function ns.Parse(text)
         local tail = sentence:sub(e + 1)
         local nextAmount = tail:find(amountPattern)
         if nextAmount then tail = tail:sub(1, nextAmount - 1) end
-        local total, periodic, dur, perTickOnly = classify(num(amount), tail, t, sentence:sub(1, s - 1))
-        if total then add(bucket, total, periodic, dur, perTickOnly) end
+        add(bucket, classify(num(amount), tail, t, sentence:sub(1, s - 1)))
         pos = e + 1
       end
     end

@@ -8,11 +8,16 @@ assert(not shock.damage.found, "The alternate damage must not take precedence in
 
 local penance = parser.Parse("Launches a volley of holy light at the target, causing 42 Holy damage to an enemy, " ..
   "or 252 healing to an ally, instantly and every 1 sec for 2 sec.")
-assert(penance.heal.periodic == 756 and penance.heal.direct == 0, "Penance should heal at 0, 1 and 2 seconds")
+assert(penance.heal.direct == 252 and penance.heal.periodic == 504, "Penance should show one direct heal and two later ticks")
 assert(penance.heal.duration == 2 and not penance.damage.found, "Penance should show healing over a 2 second channel")
 
 local periodic = parser.Parse("Heals an ally for 252 every 1 sec for 2 sec.")
-assert(periodic.heal.periodic == 504, "Ordinary periodic healing should not gain an initial tick")
+assert(periodic.heal.direct == 0 and periodic.heal.periodic == 504, "Ordinary periodic healing should not gain an initial tick")
+
+local fire = parser.Parse("Consumes the enemy in holy flames that cause 48 to 60 Holy damage " ..
+  "and an additional 20 Holy damage over 10 sec.")
+assert(fire.damage.direct == 54 and fire.damage.periodic == 20 and fire.damage.duration == 10,
+  "Holy Fire should keep its explicit direct and periodic amounts")
 
 local heal = parser.Parse("Heals a friendly target for 47 to 58 and another 98 over 21 sec.")
 assert(heal.heal.direct == 52.5 and heal.heal.periodic == 98, "Direct and periodic healing should both count")
